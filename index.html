@@ -3959,6 +3959,23 @@ addEventListener("keydown",function(e){if(e.key==="Escape"&&P.classList.contains
 #bb-adm .err{color:var(--red,#b3262e);min-height:1.4em}
 #bb-adm .lg{max-width:360px;margin:12vh auto 0}
 #bb-adm .nt{font-size:12.5px;color:var(--mut,#566079);margin-top:14px}
+#bb-adm textarea{font:inherit;width:100%;padding:10px;margin:6px 0;border-radius:10px;border:1px solid var(--ln,#d9deea);background:var(--card,#fff);color:inherit;box-sizing:border-box;resize:vertical}
+#bb-adm label{display:block;font-size:13px;color:var(--mut,#566079);margin-top:10px}
+#bb-adm input[type=checkbox]{width:auto;margin:0 0 0 8px;vertical-align:middle}
+#bb-adm .wp{margin:4px 0 2px;padding:10px 12px;border-radius:14px;color:#fff;background:linear-gradient(135deg,#ff4f9a,#7b6cf6);font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+#bb-adm .wm{font-size:13px;margin-inline-start:8px}
+#bb-wl{position:fixed;inset-inline-end:16px;bottom:calc(144px + env(safe-area-inset-bottom,0px));z-index:899;width:min(310px,calc(100vw - 32px));box-sizing:border-box;padding:14px 16px 12px;border-radius:18px;color:#fff;background:linear-gradient(135deg,#ff4f9a,#7b6cf6);box-shadow:0 16px 40px -10px #000a;font-family:var(--fb,sans-serif);animation:bbwin .45s cubic-bezier(.2,.9,.3,1.2) both;transition:opacity .25s,transform .25s}
+#bb-wl.out{opacity:0;transform:translateY(10px)}
+#bb-wl::after{content:"";position:absolute;bottom:-7px;inset-inline-end:22px;width:16px;height:16px;background:#b45dcd;transform:rotate(45deg);border-radius:3px;z-index:-1}
+#bb-wl .t{display:flex;align-items:center;gap:8px;font-weight:700;margin-bottom:4px}
+#bb-wl p{margin:0 0 10px;font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word}
+#bb-wl .x{position:absolute;top:6px;inset-inline-start:8px;width:28px;height:28px;border:0;border-radius:50%;background:#ffffff26;color:#fff;cursor:pointer;font-size:14px}
+#bb-wl .a{display:flex;gap:8px;flex-wrap:wrap}
+#bb-wl .a button{font:inherit;font-size:14px;border-radius:99px;padding:7px 14px;cursor:pointer;border:1px solid #ffffff66;background:transparent;color:#fff}
+#bb-wl .a .go{background:#fff;color:#7a1f5a;font-weight:700;border-color:#fff}
+#bb-wl button:focus-visible{outline:3px solid #7ae7ff;outline-offset:2px}
+@keyframes bbwin{from{opacity:0;transform:translateY(16px) scale(.94)}}
+@media (prefers-reduced-motion:reduce){#bb-wl{animation:none;transition:none}}
 </style>
 <div id="bb-adm" dir="rtl" role="dialog" aria-label="لوحة تحكم Banan Bac"></div>
 <script>
@@ -3971,13 +3988,18 @@ function anon(L){return new Promise(function(r){var off=L.A.onAuthStateChanged(L
 function ss(k,v){try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch(e){return null}}
 function sec(id){var s=document.getElementById(id),h=s&&s.querySelector("h2,h3");if(!h)return id;var c=h.cloneNode(true);c.querySelectorAll(".fr,small").forEach(function(x){x.remove()});return(c.textContent||id).trim().slice(0,40)||id}
 
+/* new vs returning visitor: decided once per session from a persistent browser flag */
+var KIND=ss("bbK");
+if(!KIND&&location.hash!=="#admin"){try{KIND=localStorage.getItem("bbVid")?"ret":"new";localStorage.setItem("bbVid",String(Date.now()))}catch(e){KIND="new"}ss("bbK",KIND)}
+
 /* ---------- 1) tracker: real data for the whole site ---------- */
 var TP=(location.hash==="#admin")?Promise.resolve(null):lib().then(function(L){return anon(L).then(function(u){
   if(!u||!u.isAnonymous)return null;
   var S=L.S,db=L.db,day=D(),inc=S.increment,ok=function(){};
   var T={u:u,w:function(p,o){return S.setDoc(S.doc(db,p[0],p[1]),o,{merge:true}).catch(ok)},day:day,inc:inc,S:S,db:db};
   if(!ss("bbS")){ss("bbS","1");
-    T.w(["daily",day],{visits:inc(1)});T.w(["stats","total"],{visits:inc(1)});
+    var kk=(KIND==="ret")?"ret":"newv",dv={visits:inc(1)},tv={visits:inc(1)};dv[kk]=inc(1);tv[kk]=inc(1);
+    T.w(["daily",day],dv);T.w(["stats","total"],tv);
     T.w(["visitors",u.uid],{last:S.serverTimestamp(),n:inc(1)});
     S.setDoc(S.doc(db,"dv",day+"_"+u.uid),{d:day,t:S.serverTimestamp()}).catch(ok)}
   var seen={};
@@ -3993,6 +4015,46 @@ window.bbMika=function(){TP.then(function(T){if(!T||adminMode)return;var inc=T.i
   if(!ss("bbC")){ss("bbC","1");o.convs=inc(1)}
   T.w(["daily",T.day],o);T.w(["stats","total"],o);
   T.S.setDoc(T.S.doc(T.db,"mu",T.u.uid),{d:T.day,t:T.S.serverTimestamp()}).catch(function(){})})};
+
+/* ---------- 1b) Mika auto-welcome: once per session, text editable from the dashboard (config/welcome) ---------- */
+var WDEF={on:true,nw:"مرحباً بك في Banan Bac! أنا Mika، سعيدة بزيارتك ❤️ واش نقدر نعاونك فشي درس أو تمرين اليوم؟",rt:"مرحباً بيك مرة أخرى فـ Banan Bac! 🌸 فرحت نشوفك رجعتي. واش نكملو المراجعة ديالك اليوم؟"};
+var WCP=TP.then(function(T){if(!T)return null;return T.S.getDoc(T.S.doc(T.db,"config","welcome")).then(function(d){return d.exists()?d.data():null})}).catch(function(){return null});
+(function(){
+  if(location.hash==="#admin"||ss("bbW"))return;
+  var tries=0,tm=null;
+  function gid(i){return document.getElementById(i)}
+  function hide(d){clearTimeout(tm);if(!d||!d.parentNode)return;d.classList.add("out");setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},300)}
+  function show(txt){
+    var d=document.createElement("div");d.id="bb-wl";d.setAttribute("role","status");d.setAttribute("dir","rtl");
+    d.innerHTML='<button type="button" class="x" aria-label="سد">✕</button><div class="t"><span aria-hidden="true">🌸</span><b>Mika</b></div><p></p><div class="a"><button type="button" class="go">💬 هضر مع Mika</button><button type="button" class="no">ماشي دابا</button></div>';
+    d.querySelector("p").textContent=txt;
+    ss("bbW","1");
+    document.body.appendChild(d);
+    d.querySelector(".x").onclick=d.querySelector(".no").onclick=function(){hide(d)};
+    d.querySelector(".go").onclick=function(){hide(d);if(window.mikaOpen)window.mikaOpen()};
+    var fab=gid("mk-fab");if(fab)fab.addEventListener("click",function(){hide(d)});
+    addEventListener("keydown",function(e){if(e.key==="Escape")hide(d)});
+    function arm(){clearTimeout(tm);tm=setTimeout(function(){hide(d)},16000)}
+    d.addEventListener("mouseenter",function(){clearTimeout(tm)});d.addEventListener("mouseleave",arm);
+    d.addEventListener("focusin",function(){clearTimeout(tm)});
+    arm();
+  }
+  function ready(){var a=gid("bb-adm"),m=gid("mk-p");return !gid("vgate")&&!document.hidden&&!(a&&a.classList.contains("on"))&&!(m&&m.classList.contains("on"))}
+  var iv=setInterval(function(){
+    if(++tries>240||ss("bbW")){clearInterval(iv);return}
+    if(!ready())return;
+    clearInterval(iv);
+    setTimeout(function(){
+      Promise.race([WCP,new Promise(function(r){setTimeout(function(){r(null)},2500)})]).then(function(c){
+        var m=gid("mk-p");
+        if(ss("bbW")||adminMode||(m&&m.classList.contains("on")))return;
+        c=c||{};if(c.on===false)return;
+        var txt=String(ss("bbK")==="ret"?(c.rt||WDEF.rt):(c.nw||WDEF.nw)).slice(0,240);
+        show(txt);
+      });
+    },1800);
+  },500);
+})();
 
 /* ---------- 2) admin dashboard ---------- */
 var P=document.getElementById("bb-adm"),per="d",DATA=null,wired=false;
@@ -4011,28 +4073,39 @@ function live(L){var S=L.S,db=L.db;return Promise.all([cnt(L,S.query(S.collectio
 function load(L){var S=L.S,db=L.db,C=S.collection,Q=S.query,W=S.where,ago=function(d){return new Date(Date.now()-d*864e5)};
   P.innerHTML='<div class="w"><p>…جاري تحميل الإحصائيات</p></div>';
   Promise.all([live(L),S.getDoc(S.doc(db,"stats","total")).catch(function(){return null}),cnt(L,C(db,"mu")),cnt(L,C(db,"visitors")),cnt(L,Q(C(db,"visitors"),W("last",">",ago(7)))),cnt(L,Q(C(db,"visitors"),W("last",">",ago(30)))),
-    S.getDocs(Q(C(db,"daily"),W(S.documentId(),">=",D(ago(365))))).catch(function(){return null})]).then(function(r){
+    S.getDocs(Q(C(db,"daily"),W(S.documentId(),">=",D(ago(365))))).catch(function(){return null}),S.getDoc(S.doc(db,"config","welcome")).catch(function(){return null})]).then(function(r){
     var t=r[1]&&r[1].exists()?r[1].data():{},days={};if(r[6])r[6].forEach(function(d){days[d.id]=d.data()});
-    DATA={on:r[0][0],today:r[0][1],visits:t.visits||0,convs:t.convs||0,msgs:t.msgs||0,mu:r[2],uniq:r[3],w7:r[4],m30:r[5],days:days,ok:!!r[6]};draw(L)})}
+    DATA={on:r[0][0],today:r[0][1],visits:t.visits||0,nv:t.newv||0,rv:t.ret||0,wc:(r[7]&&r[7].exists())?r[7].data():null,convs:t.convs||0,msgs:t.msgs||0,mu:r[2],uniq:r[3],w7:r[4],m30:r[5],days:days,ok:!!r[6]};draw(L)})}
 function buckets(){var out=[],i,d;
   if(per==="d")for(i=13;i>=0;i--){d=D(new Date(Date.now()-i*864e5));out.push({k:d,l:d.slice(5),f:function(x){return x===this.k},ds:[d]})}
   else if(per==="w")for(i=11;i>=0;i--){var a=[];for(var j=0;j<7;j++)a.push(D(new Date(Date.now()-(i*7+j)*864e5)));out.push({l:a[6].slice(5)+" ←",ds:a})}
   else for(i=11;i>=0;i--){var z=new Date();z.setUTCDate(1);z.setUTCMonth(z.getUTCMonth()-i);var m=D(z).slice(0,7);out.push({l:m,m:m})}
   return out}
-function agg(b){var o={v:0,c:0,g:0,s:{}},days=DATA.days;Object.keys(days).forEach(function(k){if(b.m?k.slice(0,7)!==b.m:b.ds.indexOf(k)<0)return;var x=days[k];o.v+=x.visits||0;o.c+=x.convs||0;o.g+=x.msgs||0;var s=x.sec||{};Object.keys(s).forEach(function(i){o.s[i]=(o.s[i]||0)+s[i]})});return o}
-function draw(L){var d=DATA,bs=buckets().map(function(b){return{b:b,a:agg(b)}}),mx=Math.max.apply(null,bs.map(function(x){return x.a.v}).concat([1])),top={};
+function agg(b){var o={v:0,c:0,g:0,n:0,r:0,s:{}},days=DATA.days;Object.keys(days).forEach(function(k){if(b.m?k.slice(0,7)!==b.m:b.ds.indexOf(k)<0)return;var x=days[k];o.v+=x.visits||0;o.c+=x.convs||0;o.g+=x.msgs||0;o.n+=x.newv||0;o.r+=x.ret||0;var s=x.sec||{};Object.keys(s).forEach(function(i){o.s[i]=(o.s[i]||0)+s[i]})});return o}
+function gi(i){return document.getElementById(i)}
+function wcCap(){var a=gi("bb-wn");if(!a||!DATA)return;DATA.wc={on:gi("bb-won").checked,nw:a.value,rt:gi("bb-wr").value}}
+function wcWire(L){var a=gi("bb-wn"),b=gi("bb-wr"),m=gi("bb-wm");if(!a)return;
+  function pre(){gi("bb-wp1").textContent=a.value.trim()||WDEF.nw;gi("bb-wp2").textContent=b.value.trim()||WDEF.rt}
+  a.oninput=b.oninput=pre;pre();
+  gi("bb-wd").onclick=function(){a.value=WDEF.nw;b.value=WDEF.rt;gi("bb-won").checked=true;pre();m.textContent="لم يُحفظ بعد."};
+  gi("bb-ws").onclick=function(){var o={on:gi("bb-won").checked,nw:a.value.trim(),rt:b.value.trim()};
+    if(!o.nw||!o.rt){m.textContent="الرسالتان مطلوبتان.";return}
+    m.textContent="…";o.t=L.S.serverTimestamp();
+    L.S.setDoc(L.S.doc(L.db,"config","welcome"),o).then(function(){DATA.wc={on:o.on,nw:o.nw,rt:o.rt};m.textContent="تم الحفظ ✅ تظهر للزوار القادمين."}).catch(function(){m.textContent="تعذّر الحفظ. تأكد من نشر firestore.rules المحدّثة."})}}
+function draw(L){var d=DATA,td=d.days[D()]||{},wc=d.wc||{on:true,nw:WDEF.nw,rt:WDEF.rt},bs=buckets().map(function(b){return{b:b,a:agg(b)}}),mx=Math.max.apply(null,bs.map(function(x){return x.a.v}).concat([1])),top={};
   bs.forEach(function(x){Object.keys(x.a.s).forEach(function(i){top[i]=(top[i]||0)+x.a.s[i]})});
   var tl=Object.keys(top).sort(function(a,b){return top[b]-top[a]}).slice(0,12),tm=top[tl[0]]||1;
   P.innerHTML='<div class="w"><div class="top"><div><h2>📊 لوحة تحكم Banan Bac</h2><span class="nt">بيانات حقيقية من Firestore · الأوقات بتوقيت UTC</span></div><div><button id="bb-rf">تحديث</button> <button id="bb-cl">إغلاق</button></div></div>'
   +(d.ok?"":'<div class="c err">تعذر قراءة بعض البيانات. تأكد من نشر ملف firestore.rules وإضافة حسابك في مجموعة admins.</div>')
-  +'<div class="g"><div class="c live"><b id="bb-on">'+n(d.on)+'</b><span>متصلون الآن</span></div><div class="c"><b id="bb-td">'+n(d.today)+'</b><span>زوار اليوم</span></div><div class="c"><b>'+n(d.visits)+'</b><span>إجمالي الزيارات</span></div><div class="c"><b>'+n(d.uniq)+'</b><span>زوار فريدون (الكل)</span></div><div class="c"><b>'+n(d.w7)+'</b><span>نشطون آخر 7 أيام</span></div><div class="c"><b>'+n(d.m30)+'</b><span>نشطون آخر 30 يوماً</span></div><div class="c"><b>'+n(d.mu)+'</b><span>مستعملو Mika</span></div><div class="c"><b>'+n(d.convs)+'</b><span>محادثات Mika</span></div><div class="c"><b>'+n(d.msgs)+'</b><span>رسائل Mika</span></div></div>'
+  +'<div class="g"><div class="c live"><b id="bb-on">'+n(d.on)+'</b><span>متصلون الآن</span></div><div class="c"><b id="bb-td">'+n(d.today)+'</b><span>زوار اليوم</span></div><div class="c"><b>'+n(d.visits)+'</b><span>إجمالي الزيارات</span></div><div class="c"><b>'+n(d.uniq)+'</b><span>زوار فريدون (الكل)</span></div><div class="c"><b>'+n(d.w7)+'</b><span>نشطون آخر 7 أيام</span></div><div class="c"><b>'+n(d.m30)+'</b><span>نشطون آخر 30 يوماً</span></div><div class="c"><b>'+n(td.newv||0)+'</b><span>زوار جدد اليوم</span></div><div class="c"><b>'+n(td.ret||0)+'</b><span>زوار عائدون اليوم</span></div><div class="c"><b>'+n(d.nv)+'</b><span>زوار جدد (الإجمالي)</span></div><div class="c"><b>'+n(d.rv)+'</b><span>زوار عائدون (الإجمالي)</span></div><div class="c"><b>'+n(d.mu)+'</b><span>مستعملو Mika</span></div><div class="c"><b>'+n(d.convs)+'</b><span>محادثات Mika</span></div><div class="c"><b>'+n(d.msgs)+'</b><span>رسائل Mika</span></div></div>'
   +'<div class="tabs">'+[["d","يومي"],["w","أسبوعي"],["m","شهري"]].map(function(x){return'<button data-p="'+x[0]+'" class="'+(per===x[0]?"on":"")+'">'+x[1]+'</button>'}).join("")+'</div>'
   +'<div class="c"><span>الزيارات</span><div class="bars">'+bs.map(function(x){return'<i style="height:'+Math.max(3,x.a.v/mx*100)+'%" data-t="'+esc(x.b.l)+': '+x.a.v+'"></i>'}).join("")+'</div></div>'
-  +'<div class="c tw" style="margin-top:10px"><table><tr><th>الفترة</th><th>الزيارات</th><th>محادثات Mika</th><th>رسائل Mika</th></tr>'+bs.slice().reverse().map(function(x){return'<tr><td>'+esc(x.b.l)+'</td><td>'+n(x.a.v)+'</td><td>'+n(x.a.c)+'</td><td>'+n(x.a.g)+'</td></tr>'}).join("")+'</table></div>'
+  +'<div class="c tw" style="margin-top:10px"><table><tr><th>الفترة</th><th>الزيارات</th><th>جدد</th><th>عائدون</th><th>محادثات Mika</th><th>رسائل Mika</th></tr>'+bs.slice().reverse().map(function(x){return'<tr><td>'+esc(x.b.l)+'</td><td>'+n(x.a.v)+'</td><td>'+n(x.a.n)+'</td><td>'+n(x.a.r)+'</td><td>'+n(x.a.c)+'</td><td>'+n(x.a.g)+'</td></tr>'}).join("")+'</table></div>'
   +'<div class="c" style="margin-top:10px"><span>أكثر الأقسام زيارة في الفترة المعروضة</span>'+(tl.length?tl.map(function(i){return'<div class="sr"><span>'+esc(sec(i))+'</span><div style="width:'+top[i]/tm*100+'%"></div><b>'+n(top[i])+'</b></div>'}).join(""):'<p class="nt">لا توجد بيانات بعد.</p>')+'</div>'
-  +'<p class="nt">«الزيارة» = جلسة جديدة. «الزائر الفريد» = متصفح/جهاز. لا تُخزَّن نصوص محادثات Mika ولا أي بيانات شخصية. أرقام المتصلين تُحدَّث كل 20 ثانية.</p></div>';
+  +'<div class="c" style="margin-top:10px"><span>👋 رسالة ترحيب Mika التلقائية</span><label><input type="checkbox" id="bb-won"'+(wc.on===false?'':' checked')+'>تفعيل الترحيب التلقائي للزوار</label><label for="bb-wn">رسالة الزائر الجديد</label><textarea id="bb-wn" rows="3" maxlength="240">'+esc(wc.nw||WDEF.nw)+'</textarea><div class="wp" id="bb-wp1"></div><label for="bb-wr">رسالة الزائر العائد</label><textarea id="bb-wr" rows="3" maxlength="240">'+esc(wc.rt||WDEF.rt)+'</textarea><div class="wp" id="bb-wp2"></div><p style="margin:10px 0 0"><button class="p" id="bb-ws">حفظ</button> <button id="bb-wd">استرجاع الافتراضي</button><span class="wm" id="bb-wm"></span></p><p class="nt" style="margin-top:8px">تظهر الرسالة مرة واحدة في كل زيارة، بعد اجتياز التحقق. التغييرات تنطبق على الزوار القادمين فقط.</p></div>'
+  +'<p class="nt">«الزيارة» = جلسة جديدة. «جديد» = متصفح لم يزر الموقع من قبل، «عائد» = متصفح سبقت له زيارة (يُحدَّد عبر localStorage، فمسح بيانات المتصفح أو التصفح الخاص يُحتسب جديداً، والأرقام قبل تفعيل هذه الميزة غير مصنّفة). «الزائر الفريد» = متصفح/جهاز. لا تُخزَّن نصوص محادثات Mika ولا أي بيانات شخصية. أرقام المتصلين تُحدَّث كل 20 ثانية.</p></div>';
   document.getElementById("bb-cl").onclick=close;document.getElementById("bb-rf").onclick=function(){load(L)};
-  P.querySelectorAll("[data-p]").forEach(function(b){b.onclick=function(){per=b.getAttribute("data-p");draw(L)}})}
+  P.querySelectorAll("[data-p]").forEach(function(b){b.onclick=function(){wcCap();per=b.getAttribute("data-p");draw(L)}});wcWire(L)}
 setInterval(function(){if(!adminMode||!DATA)return;lib().then(function(L){live(L).then(function(r){var a=document.getElementById("bb-on"),b=document.getElementById("bb-td");if(a)a.textContent=n(r[0]);if(b)b.textContent=n(r[1])})})},20000);
 function hc(){if(location.hash==="#admin")open()}
 addEventListener("hashchange",hc);hc();
